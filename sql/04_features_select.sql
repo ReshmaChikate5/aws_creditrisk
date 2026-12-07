@@ -2,7 +2,7 @@ WITH app AS (
     SELECT
         'train' AS split,
         sk_id_curr,
-        CAST(target AS integer) AS target,
+        CAST(train.target AS integer) AS target,
         code_gender AS audit_gender,
         name_contract_type,
         flag_own_car,
@@ -34,7 +34,7 @@ WITH app AS (
         amt_req_credit_bureau_mon,
         amt_req_credit_bureau_qrt,
         amt_req_credit_bureau_year
-    FROM credit_risk.application_train
+    FROM credit_risk.application_train AS train
 
     UNION ALL
 
