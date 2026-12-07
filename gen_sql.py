@@ -11,7 +11,7 @@ FILES={ # table name -> original file name
     "bureau_balance":"bureau_balance.csv",
     "credit_card_balance":"credit_card_balance.csv",
     "installments_payments":"installments_payments.csv",
-    "POS_CASH_balance":"POS_CASH_balance.csv",
+    "pos_cash_balance":"POS_CASH_balance.csv",
     "previous_application":"previous_application.csv"
     }
 
@@ -21,19 +21,15 @@ raw_sql, curated_sql = [], []
 for table, fname in FILES.items():
     df=pd.read_csv(f"data/raw/{fname}", nrows=50000)
     cols=[ c.lower() for c in df.columns ]
-    raw_cols= ",\n    ".join([f"{c} string" for c in cols])
-    raw_sql.append(f"""CREATE EXTERNAL TABLE IF NOT EXISTS credit_risk.raw_{table} (
-    {raw_cols}
-)
-ROW FORMAT SERDE 'org.apache.hadoop.hive.serde2.OpenCSVSerde'
-WITH SERDEPROPERTIES (
-    "separatorChar" = ",",
-    "quoteChar" = '"',
-    "escapeChar" = "\\\\"
-)
-LOCATION 's3://{BUCKET}/raw/{table}'
-TBLPROPERTIES ('skip.header.line.count'='1')""")
-
+    raw_cols= ",\n    ".join(f"`{c}` string" for c in cols)
+    raw_sql.append(
+        f"CREATE EXTERNAL TABLE IF NOT EXISTS credit_risk.raw_{table}(\n{raw_cols}\n)\n"
+        "ROW FORMAT SERDE 'org.apache.hadoop.hive.serde2.OpenCSVSerde'\n"
+        "WITH SERDEPROPERTIES ( 'separatorChar' = ',','quoteChar' ='\"')\n"
+        f"LOCATION 's3://{BUCKET}/raw/{table.lower()}/'\n"
+        "TBLPROPERTIES ('skip.header.line.count'='1')"
+    
+    )
     selects=[]
     for orig, c in zip(df.columns,cols):
         if c.startswith("sk_id"):
@@ -42,9 +38,11 @@ TBLPROPERTIES ('skip.header.line.count'='1')""")
             selects.append(f'TRY_CAST("{c}" AS double) AS "{c}"')
         else:
             selects.append(f'NULLIF("{c}", \'\') AS "{c}"')
+    curated_sql.append(f"DROP TABLE IF EXISTS credit_risk.{table};\n")
     curated_sql.append(
         f"CREATE TABLE credit_risk.{table}\n"
-        f"WITH (format='PARQUET', parquet_compression='SNAPPY') AS\n"
+        f"WITH (format='PARQUET', parquet_compression='SNAPPY',"
+        f"external_location='s3://{BUCKET}/curated/{table}/') AS\n"
         f"SELECT {', '.join(selects)}\n FROM credit_risk.raw_{table}"
     )
 
