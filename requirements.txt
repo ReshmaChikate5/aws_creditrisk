@@ -1,0 +1,11 @@
+sagemaker<3
+boto3
+botocore[crt]
+pandas
+pyarrow
+scikit-learn
+xgboost
+shap
+kaggle
+awswrangler
+matplotlib
